@@ -5,6 +5,24 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.0] - 2026-12-20
+
+### 🚀 Added
+
+- Add LevelWord ReplaceAttr function by @powerman in [0490aaf]
+
+### 📦️ Dependencies
+
+- **(deps)** Upgrade go by @powerman in [d6e7eac]
+- **(deps)** Upgrade tools by @powerman in [da91b5b]
+- **(deps)** Upgrade go modules by @powerman in [1416112]
+
+[0.7.0]: https://github.com/powerman/slogx/compare/v0.6.0..v0.7.0
+[d6e7eac]: https://github.com/powerman/slogx/commit/d6e7eac6e29283486bda72575324c02ede8dac18
+[da91b5b]: https://github.com/powerman/slogx/commit/da91b5b6876dd962e24d8641ba6b8c9fbb206043
+[1416112]: https://github.com/powerman/slogx/commit/1416112d3acedc3e8134bad5b3da3ecf8fc4dbdd
+[0490aaf]: https://github.com/powerman/slogx/commit/0490aafa4430fd818358f9a4b86d81ddc7351adb
+
 ## [0.6.0] - 2026-11-19
 
 ### 🚀 Added

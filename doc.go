@@ -28,6 +28,7 @@ Package slogx contains extensions for [log/slog].
 # Helpers
 
   - [ChainReplaceAttr] allows to run multiple functions using [slog.HandlerOptions].ReplaceAttr.
+  - [LevelWord] is a ReplaceAttr function which outputs levels as lowercase words.
   - [Stack] is a pre-defined attribute that resolves to a stack trace formatted as panic output.
   - [NewError] and [NewErrorAttrs] attach slog attributes to an error, to log them later
     (when the error is logged) using ReplaceAttr function returned by [ErrorAttrs].

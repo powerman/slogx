@@ -1,5 +1,5 @@
-# jdx/mise-action installs only releases older than a day, so a newer one would fail CI.
-min_version = '2026.10.19'
+# jdx/mise-action installs only releases older than a week, so a newer one would fail CI.
+min_version = '2026.11.1'
 
 [settings]
 lockfile = true # DO NOT FORGET TO `touch mise.lock` if mise.lock does not exist!
@@ -41,13 +41,8 @@ git-cliff = 'latest'
 gh = 'latest'
 
 
-[env]
-PNPM_CONFIG_VIRTUAL_STORE_TYPE = 'project' # Fix https://github.com/jdx/mise/discussions/15328.
-
-
 [vars]
 cover = '.cache/cover.out'
-cover_tmpdir = '{{ env.TMPDIR | default(value="") }}' # Overwrite in mise.local.toml if needed.
 
 
 # Tasks which read files must not run in parallel with tasks which write them.
@@ -115,16 +110,17 @@ run = [
 
 [tasks.'bump:deps']
 description = 'Upgrade dependencies of all Go modules'
-shell = 'bash -c'
 run = '''
-set -euo pipefail
 # Nested modules may replace the root one by a local path and depend on its requirements,
 # so the root module goes first.
 # Modules in testdata/ and vendor/ are fixtures.
-mapfile -t mods < <(git ls-files -- '*/go.mod' \
-    ':(exclude,glob)**/testdata/**' ':(exclude,glob)**/vendor/**')
-for dir in . "${mods[@]%/go.mod}"; do
-    (cd "$dir" && go get -u -t ./... && go mod tidy)
+nested=$(git ls-files -- '*/go.mod' ':(exclude,glob)**/testdata/**' ':(exclude,glob)**/vendor/**')
+IFS='
+' # Split paths only by lines.
+for mod in go.mod $nested; do
+    dir=$(dirname "$mod")
+    go -C "$dir" get -u -t ./...
+    go -C "$dir" mod tidy
 done
 '''
 
@@ -206,7 +202,7 @@ run = 'go tool cover -func={{vars.cover}} | tail -n 1 | xargs echo'
 [tasks.'cover:go:browse']
 description = 'Show Go test coverage in a browser'
 depends = 'cover:go:generate'
-env.TMPDIR = '{{vars.cover_tmpdir}}'
+env.TMPDIR = "{{ get_env(name='BROWSER_TMPDIR', default=get_env(name='TMPDIR', default='/tmp')) }}"
 run = 'go tool cover -html={{vars.cover}}'
 
 [tasks.'changelog:skip-commit']
@@ -217,14 +213,11 @@ run = 'git rev-parse --verify "${usage_commit}" >> .cliffignore'
 [tasks.'cover:go:generate']
 hide = true
 depends = 'cachedir'
-sources = ['**/*.go']
-outputs = ['{{vars.cover}}']
 run = '''
 gotestsum -- \
-    -parallel=1 -count=1 \
     -coverpkg="$(go list ./... | paste -s -d,)" \
-    -coverprofile {{vars.cover}}.tmp \
-    ./... && mv {{vars.cover}}.tmp {{vars.cover}}
+    -coverprofile {{vars.cover}} \
+    ./...
 '''
 
 # Runs a command which changes files, except files with git attribute "vendored"

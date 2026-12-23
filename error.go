@@ -145,14 +145,15 @@ func InlineSubErrorAttrs() ErrorAttrsOption {
 // then ErrorAttrs just splits errors returned by [errors.Join].
 //
 // If attr's Value is not of error type, or the error has neither attached attrs
-// nor wrapped errors to split, then returns original attr.
+// nor wrapped errors to split, or a method of the error panics (e.g. on a nil pointer),
+// then returns original attr.
 func ErrorAttrs(opts ...ErrorAttrsOption) func(groups []string, attr slog.Attr) slog.Attr {
 	var cfg errorAttrsConfig
 	for _, opt := range opts {
 		opt(&cfg)
 	}
 
-	return func(groups []string, a slog.Attr) slog.Attr {
+	return func(groups []string, a slog.Attr) (res slog.Attr) {
 		if a.Value.Kind() != slog.KindAny {
 			return a
 		}
@@ -160,6 +161,14 @@ func ErrorAttrs(opts ...ErrorAttrsOption) func(groups []string, attr slog.Attr) 
 		if !ok {
 			return a
 		}
+
+		// Logging must not panic because of a broken error:
+		// slog recovers from panics in methods of logged values, but not in ReplaceAttr.
+		defer func() {
+			if recover() != nil {
+				res = a
+			}
+		}()
 
 		attrs, rest := getErrorAttrs(nil, a.Key, err)
 		if len(attrs)+len(rest) == 0 {

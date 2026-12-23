@@ -93,6 +93,44 @@ func TestErrorAttrs_ReturnOriginal(t *testing.T) {
 	}
 }
 
+// textError panics on a nil pointer in Error, but not in Unwrap because it has none.
+type textError struct{ text string }
+
+func (e *textError) Error() string { return e.text }
+
+// An error with a panicking method is logged the same as without ErrorAttrs.
+func TestErrorAttrs_Panic(t *testing.T) {
+	t.Parallel()
+
+	var (
+		errUnwrap error = (*os.PathError)(nil)
+		errText   error = (*textError)(nil)
+	)
+	tests := []struct {
+		name string
+		err  error
+	}{
+		{"unwrap", errUnwrap},
+		{"unwrap_wrapped", fmt.Errorf("wrap: %w", errUnwrap)},
+		{"unwrap_attrs", slogx.NewError(errUnwrap, "k", "v")},
+		{"unwrap_join", errors.Join(io.EOF, errUnwrap)},
+		{"text_attrs", slogx.NewError(errText, "k", "v")},
+		{"text_join", errors.Join(io.EOF, errText)},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(tt *testing.T) {
+			tt.Parallel()
+			t := check.Must(tt)
+			log, buf := newLog(slogx.ErrorAttrs())
+			logOrig, bufOrig := newLog()
+
+			log.Info("Msg", "err", tc.err)
+			logOrig.Info("Msg", "err", tc.err)
+			t.Equal(buf.String(), bufOrig.String())
+		})
+	}
+}
+
 // A multi-error without text to make readable and without attached attrs
 // is logged as is, the same as without ErrorAttrs.
 func errMultiWrapNoAttrs() error {

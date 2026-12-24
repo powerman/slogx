@@ -232,12 +232,12 @@ func dedupKeys(keys []string, seen map[string]bool) []string {
 // so attrs are concatenated as is and layoutConfig.slotLeadSep tells which of them start with it.
 type layoutAttrs [][]byte
 
-// makeLayoutAttrs is used by the vendored handler_test.go.
-func makeLayoutAttrs(opts *LayoutHandlerOptions) layoutAttrs {
-	return newLayoutConfig(opts).makeLayoutAttrs()
+// newLayoutAttrs is used by the vendored handler_test.go.
+func newLayoutAttrs(opts *LayoutHandlerOptions) layoutAttrs {
+	return newLayoutConfig(opts).newLayoutAttrs()
 }
 
-func (c *layoutConfig) makeLayoutAttrs() layoutAttrs {
+func (c *layoutConfig) newLayoutAttrs() layoutAttrs {
 	return make(layoutAttrs, len(c.slotLeadSep))
 }
 
@@ -275,7 +275,7 @@ func NewLayoutHandler(w io.Writer, opts *LayoutHandlerOptions) *LayoutHandler {
 	return &LayoutHandler{
 		opts:        opts,
 		cfg:         cfg,
-		layoutAttrs: cfg.makeLayoutAttrs(),
+		layoutAttrs: cfg.newLayoutAttrs(),
 		mu:          &sync.Mutex{},
 		w:           w,
 	}

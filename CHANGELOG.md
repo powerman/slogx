@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.0] - 2026-12-24
+
+### 🚀 Added
+
+- **(slogtest)** Add package to check logged records in tests by @powerman in [ec6cc60]
+
+### 🐛 Fixed
+
+- Keep ErrorAttrs from panicking on broken errors by @powerman in [8015cd7]
+
+[0.8.0]: https://github.com/powerman/slogx/compare/v0.7.0..v0.8.0
+[8015cd7]: https://github.com/powerman/slogx/commit/8015cd7a83633ec46456a31a6fffa690369d8232
+[ec6cc60]: https://github.com/powerman/slogx/commit/ec6cc606365f40906c28294f634d5aeb3dd2967a
+
 ## [0.7.0] - 2026-12-20
 
 ### 🚀 Added

@@ -38,6 +38,30 @@ it saves one extra call per record).
 - Works with any logging style: default logger, logger in a variable, handler in a context.
 - Logging from the real handler, `String` or `MarshalJSON` of a value can't deadlock it.
 
+### slogtest
+
+Package `slogtest` checks in tests what the code logs (the message, the level and the attrs),
+instead of the text which a real handler prints,
+so tests don't break on changes of the format or the configuration of logging.
+
+```go
+log := slogtest.NewLog(t)
+ctx, _ := slogx.NewContextHandler(t.Context(), log.Handler())
+… // The code under test logs to ctx.
+
+log.WantWarn("retry", "attempt", 2).
+    WantError("failed", "err", ErrNotFound, "req.id", 7).
+    NoRecords()
+```
+
+- Short checks which name only what the test is about:
+  they skip unrelated records and attrs,
+  and match a message or a string value by its significant part.
+- Strict checks of the order (`Next*`) and of the absence of records (`No*`), when it matters.
+- Views of records: in any order before an anchor (`SkippedRecords`),
+  of one concurrent flow (`Filter`).
+- Integration with `github.com/powerman/check`: `TODO`, `Must` and statistics.
+
 ## Recommendations
 
 ### Use NewContextHandler with linter

@@ -36,5 +36,10 @@ Package slogx contains extensions for [log/slog].
   - [LogSkip] and [LogAttrsSkip] are building blocks for your own logging helpers,
     allowing to skip stack frames when reporting the caller by [slog.HandlerOptions].AddSource.
     Use [StackSkip] to add a stack trace in such helpers.
+
+# Testing
+
+  - [github.com/powerman/slogx/slogtest] checks what the code under test logs:
+    the message, the level and the attrs of calls of slog, instead of the printed text.
 */
 package slogx

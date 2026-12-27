@@ -84,6 +84,7 @@ func (e *otherError) Unwrap() error { return e.err }
 // An error want is compared by errors.Is with the logged error, a LogValuer is resolved first.
 func TestLog_Want_error(tt *testing.T) {
 	tt.Parallel()
+	skipNilDereferenceOnWindows(tt)
 
 	wrap := func(err error) error { return fmt.Errorf("w: %w", err) }
 	var (

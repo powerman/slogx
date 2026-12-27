@@ -15,7 +15,8 @@ import (
 
 func TestLogSkip(tt *testing.T) {
 	tt.Parallel()
-	skipNilDereference(tt)
+	skipNilDereferenceOnPPC64LE(tt)
+	skipNilDereferenceOnWindows(tt)
 	t := check.Must(tt)
 
 	var buf bytes.Buffer
@@ -28,18 +29,19 @@ func TestLogSkip(tt *testing.T) {
 	t.Panic(func() { slogx.LogSkip(ctx, 0, nil, slog.LevelError, "message", "err", io.EOF) })
 
 	slogx.LogSkip(ctx, 0, h, slog.LevelError, "message", "err", io.EOF)
-	t.Match(buf.String(), "level=ERROR source=\\S*/skip_test.go:30 msg=message err=EOF")
+	t.Match(buf.String(), "level=ERROR source=\\S*/skip_test.go:31 msg=message err=EOF")
 
 	buf.Reset()
 	func() {
 		slogx.LogSkip(ctx, 1, h, slog.LevelError, "message", "err", io.EOF)
 	}()
-	t.Match(buf.String(), "level=ERROR source=\\S*/skip_test.go:36 msg=message err=EOF")
+	t.Match(buf.String(), "level=ERROR source=\\S*/skip_test.go:37 msg=message err=EOF")
 }
 
 func TestLogAttrsSkip(tt *testing.T) {
 	tt.Parallel()
-	skipNilDereference(tt)
+	skipNilDereferenceOnPPC64LE(tt)
+	skipNilDereferenceOnWindows(tt)
 	t := check.Must(tt)
 
 	var buf bytes.Buffer
@@ -54,13 +56,13 @@ func TestLogAttrsSkip(tt *testing.T) {
 	})
 
 	slogx.LogAttrsSkip(ctx, 0, h, slog.LevelWarn, "message", slog.Attr{Key: "ID", Value: slog.IntValue(18)})
-	t.Match(buf.String(), "level=WARN source=\\S*/skip_test.go:56 msg=message ID=18")
+	t.Match(buf.String(), "level=WARN source=\\S*/skip_test.go:58 msg=message ID=18")
 
 	buf.Reset()
 	func() {
 		slogx.LogAttrsSkip(ctx, 1, h, slog.LevelWarn, "message", slog.Attr{Key: "ID", Value: slog.IntValue(18)})
 	}()
-	t.Match(buf.String(), "level=WARN source=\\S*/skip_test.go:62 msg=message ID=18")
+	t.Match(buf.String(), "level=WARN source=\\S*/skip_test.go:64 msg=message ID=18")
 }
 
 func TestLogSkipCtx(tt *testing.T) {

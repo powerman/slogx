@@ -203,6 +203,7 @@ func TestNewDefaultContextLogger(tt *testing.T) {
 	log.InfoContext(context.TODO(), "Test", "a", 42) //nolint:usetesting // Check context.TODO() substitution.
 	t.Match(buf.String(), `level=INFO msg=Test k1=v1 k2=2 a=42\n$`)
 
+	skipNilDereferenceOnWindows(tt)
 	t.Panic(func() { slogx.ContextWith(t.Context(), "k1", 1) })
 	t.Panic(func() { slogx.ContextWithAttrs(t.Context(), slogx.Stack) })
 	t.Panic(func() { slogx.ContextWithGroup(t.Context(), "g") })

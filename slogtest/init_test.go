@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"runtime"
 	"testing"
 
 	"github.com/powerman/check"
@@ -85,4 +86,15 @@ func testWantAttr(tt *testing.T, got, want any, match bool) {
 	logger.Info("msg", "k", got)
 	log.Want("msg", "k", want)
 	t.Equal(len(f.Take()) == 0, match)
+}
+
+// skipNilDereferenceOnWindows skips a test which recovers from a nil dereference,
+// because on some CPUs Windows saves more data on the goroutine stack than Go reserves for it.
+// This corrupts memory, so sometimes the process crashes later in an unrelated place.
+// See https://go.dev/issue/81238.
+func skipNilDereferenceOnWindows(tt *testing.T) {
+	tt.Helper()
+	if runtime.GOOS == "windows" && runtime.GOARCH == "amd64" {
+		tt.Skip("nil dereference may corrupt memory on Windows")
+	}
 }

@@ -16,7 +16,7 @@ import (
 func TestErrorStack(tt *testing.T) {
 	tt.Parallel()
 	t := check.Must(tt)
-	reStack := regexp.MustCompile(`^goroutine \d+ \[\S+\]:\ngithub\.com/powerman/slogx_test\.TestErrorStack[(](.|\n)*[^\n]$`)
+	reStack := regexp.MustCompile(`^goroutine \d+ \[[^\]]+\]:\ngithub\.com/powerman/slogx_test\.TestErrorStack[(](.|\n)*[^\n]$`)
 
 	stack := slogx.ErrorStack()
 	t.Equal(stack.Key, slogx.StackKey)
@@ -26,8 +26,8 @@ func TestErrorStack(tt *testing.T) {
 //nolint:paralleltest // Modifies the default logger.
 func TestStack(tt *testing.T) {
 	t := check.Must(tt)
-	reStack := regexp.MustCompile(`^goroutine \d+ \[\S+\]:\ngithub\.com/powerman/slogx_test\.TestStack\((.|\n)*[^\n]$`)
-	reLog := regexp.MustCompile(`^time=\S+ level=INFO msg=Test\ngoroutine \d+ \[\S+\]:\ngithub\.com/powerman/slogx_test\.TestStack\((.|\n)*[^\n]\n$`)
+	reStack := regexp.MustCompile(`^goroutine \d+ \[[^\]]+\]:\ngithub\.com/powerman/slogx_test\.TestStack\((.|\n)*[^\n]$`)
+	reLog := regexp.MustCompile(`^time=\S+ level=INFO msg=Test\ngoroutine \d+ \[[^\]]+\]:\ngithub\.com/powerman/slogx_test\.TestStack\((.|\n)*[^\n]\n$`)
 
 	t.Equal(slogx.Stack.Key, slogx.StackKey)
 	t.Match(slogx.Stack.Value.Resolve(), reStack)
@@ -52,8 +52,8 @@ func TestStackSkip(tt *testing.T) {
 	slog.SetDefault(slog.New(slogx.NewLayoutHandler(&buf, &slogx.LayoutHandlerOptions{
 		Format: map[string]string{slogx.StackKey: "\n%s"},
 	})))
-	reStack := regexp.MustCompile(`^goroutine \d+ \[\S+\]:\ngithub\.com/powerman/slogx_test\.TestStackSkip[(](.|\n)*[^\n]$`)
-	reLog := regexp.MustCompile(`^time=\S+ level=INFO msg=Test\ngoroutine \d+ \[\S+\]:\ngithub\.com/powerman/slogx_test\.TestStackSkip\((.|\n)*[^\n]\n$`)
+	reStack := regexp.MustCompile(`^goroutine \d+ \[[^\]]+\]:\ngithub\.com/powerman/slogx_test\.TestStackSkip[(](.|\n)*[^\n]$`)
+	reLog := regexp.MustCompile(`^time=\S+ level=INFO msg=Test\ngoroutine \d+ \[[^\]]+\]:\ngithub\.com/powerman/slogx_test\.TestStackSkip\((.|\n)*[^\n]\n$`)
 
 	stack := slogx.StackSkip(0)
 	t.DeepEqual(stack.Key, slogx.StackKey)

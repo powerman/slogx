@@ -5,8 +5,10 @@ import (
 	"fmt"
 	"log/slog"
 	"regexp"
+	"runtime"
 	"strconv"
 	"strings"
+	"testing"
 
 	"github.com/powerman/check"
 )
@@ -55,5 +57,16 @@ func makeTextResults(t *check.TB, buf *bytes.Buffer) func() []map[string]any {
 			ms = append(ms, m)
 		}
 		return ms
+	}
+}
+
+// skipNilDereference skips a test which recovers from a nil dereference on ppc64le,
+// because CI runs it under QEMU, which leaves garbage in the saved DAR register.
+// Go uses it as the fault address, so sometimes it throws a fatal error instead of a panic.
+// See https://gitlab.com/qemu-project/qemu/-/work_items/5285.
+func skipNilDereference(tt *testing.T) {
+	tt.Helper()
+	if runtime.GOARCH == "ppc64le" {
+		tt.Skip("nil dereference may be fatal under QEMU")
 	}
 }

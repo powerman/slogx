@@ -25,6 +25,19 @@ designed to make output easier to read with:
 - Vertical align for prefix attrs by enforcing min/max value width.
 - Color output for given attrs.
 
+### AddPackageHandler
+
+`NewAddPackageHandler` adds the caller's package at the top level of each log record,
+even when the logger has a group. The default value is the full package path.
+For example, to shorten `example.org/project/api` to `api`, use
+
+```go
+handler := slogx.NewAddPackageHandler(slog.NewTextHandler(os.Stdout, nil), slogx.AddPackageHandlerConfig{
+    StripPrefixes: []string{"example.org/project/"},
+})
+slog.New(handler).Info("request received")
+```
+
 ### BootstrapHandler
 
 `BootstrapHandler` holds log records in memory during the bootstrap of a process,

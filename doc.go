@@ -21,6 +21,9 @@ Package slogx contains extensions for [log/slog].
     until the application knows what, how and where to log (e.g. flags are parsed),
     then replays them through the real handler and becomes a pass-through to it.
     See [BootstrapHandlerConfig] for details.
+  - [NewStackHandler] adds a stack trace at the log call site for records at or below
+    a configured level.
+    [NewStackMiddleware] provides a compatibility with [github.com/samber/slog-multi.Pipe].
   - [WrapHandler] is a building block for handlers that want to wrap another handler.
     See [WrapHandlerConfig] for details.
     [NewWrapMiddleware] provides a compatibility with [github.com/samber/slog-multi.Pipe].

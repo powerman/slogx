@@ -4,6 +4,8 @@ import (
 	"context"
 	"io"
 	"log/slog"
+	"maps"
+	"os"
 	"regexp"
 	"strconv"
 	"strings"
@@ -96,6 +98,25 @@ type LayoutHandlerOptions struct {
 	// TimeFormat specifies the time format for user-defined time.Time attributes
 	// instead of default (RFC3339 with millisecond precision).
 	TimeFormat string
+
+	// Color enables ANSI colors. If false, ANSI escape sequences are stripped
+	// from Format and the color options are ignored. If nil, a non-empty NO_COLOR
+	// disables colors. Otherwise CLICOLOR_FORCE or FORCE_COLOR (non-empty and
+	// not "0") or non-empty GO_TEST_COLOR forces colors on. By default, colors
+	// require a terminal writer and a non-empty TERM other than "dumb".
+	Color *bool
+
+	// KeyColor and ValueColor are ANSI escape sequences (e.g. "\x1b[32m")
+	// for the entire "key=" and value respectively, for keys without Format.
+	// Each non-empty color is reset automatically after its text.
+	KeyColor   string
+	ValueColor string
+
+	// LevelColors and MessageColors override ValueColor for the built-in level
+	// and message by exact record level. With Format, these colors wrap only
+	// the formatted value, leaving its prefix and suffix unchanged.
+	LevelColors   map[slog.Level]string
+	MessageColors map[slog.Level]string
 
 	// Format specifies per-attribute formatting options.
 	//
@@ -204,15 +225,28 @@ func NewLayoutHandler(w io.Writer, opts *LayoutHandlerOptions) *LayoutHandler {
 	if opts == nil {
 		opts = &LayoutHandlerOptions{}
 	}
+	hasColors := len(opts.Format) != 0 || opts.KeyColor != "" || opts.ValueColor != "" ||
+		len(opts.LevelColors) != 0 || len(opts.MessageColors) != 0
+	color := hasColors && layoutColorEnabled(w, opts.Color)
+	parse := parseAttrFormat
+	if !color {
+		parse = parsePlainAttrFormat
+	}
 	o := &internal.LayoutHandlerOptions{
 		AddSource:        opts.AddSource,
 		Level:            opts.Level,
 		ReplaceAttr:      opts.ReplaceAttr,
-		Format:           parseAttrFormatMap(opts.Format),
+		Format:           parseAttrFormatMap(opts.Format, parse),
 		PrefixKeys:       opts.PrefixKeys,
 		SuffixKeys:       opts.SuffixKeys,
 		RecordTimeFormat: opts.RecordTimeFormat,
 		TimeFormat:       opts.TimeFormat,
+	}
+	if color {
+		o.KeyColor = opts.KeyColor
+		o.ValueColor = opts.ValueColor
+		o.LevelColors = maps.Clone(opts.LevelColors)
+		o.MessageColors = maps.Clone(opts.MessageColors)
 	}
 	return &LayoutHandler{
 		next: internal.NewLayoutHandler(w, o),
@@ -247,13 +281,48 @@ func (h *LayoutHandler) Handle(ctx context.Context, r slog.Record) error {
 	return h.next.Handle(ctx, r)
 }
 
-func parseAttrFormatMap(m map[string]string) map[string]internal.AttrFormat {
+// Match github.com/powerman/check's precedence, testing the actual output writer.
+func layoutColorEnabled(w io.Writer, color *bool) bool {
+	if color != nil {
+		return *color
+	}
+	if os.Getenv("NO_COLOR") != "" {
+		return false
+	}
+	for _, name := range []string{"CLICOLOR_FORCE", "FORCE_COLOR"} {
+		if v := os.Getenv(name); v != "" && v != "0" {
+			return true
+		}
+	}
+	if os.Getenv("GO_TEST_COLOR") != "" {
+		return true
+	}
+	term := os.Getenv("TERM")
+	f, ok := w.(interface{ Stat() (os.FileInfo, error) })
+	if !ok || term == "" || term == "dumb" {
+		return false
+	}
+	fi, err := f.Stat()
+	return err == nil && fi.Mode()&os.ModeCharDevice != 0
+}
+
+// ANSI OSC hyperlinks and CSI sequences (parameters, intermediates, final byte).
+var reANSI = regexp.MustCompile(`\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|(?:\x1b\[|\x9b)[\x30-\x3f]*[\x20-\x2f]*[\x40-\x7e]|\x1b[\x20-\x2f]*[\x30-\x7e]`)
+
+func parsePlainAttrFormat(s string) internal.AttrFormat {
+	if strings.ContainsAny(s, "\x1b\u009b") {
+		s = reANSI.ReplaceAllString(s, "")
+	}
+	return parseAttrFormat(s)
+}
+
+func parseAttrFormatMap(m map[string]string, parse func(string) internal.AttrFormat) map[string]internal.AttrFormat {
 	if len(m) == 0 {
 		return nil
 	}
 	af := make(map[string]internal.AttrFormat, len(m))
 	for k, v := range m {
-		af[k] = parseAttrFormat(v)
+		af[k] = parse(v)
 	}
 	return af
 }

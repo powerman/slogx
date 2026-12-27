@@ -169,6 +169,7 @@ func ExampleLayoutHandlerOptions_formatColorAttr() {
 	// This example demonstrates how to use the LayoutHandlerOptions to customize
 	// the log output format by adding color to specific fields.
 	opts := slogx.LayoutHandlerOptions{
+		Color: new(true),
 		Format: map[string]string{
 			slog.TimeKey: "",                       // Omit time field for predictable output.
 			"err":        " err=\x1b[91m%v\x1b[0m", // Bright red color.

@@ -29,6 +29,8 @@ import (
 // Separator for attrs.
 const attrSep = ' '
 
+const colorReset = "\x1b[0m"
+
 // Preallocated capacities, chosen to cover typical usage without resizing.
 const (
 	layoutAttrBufPrealloc = 32 // Preformatted prefix/suffix attr value.
@@ -106,6 +108,12 @@ type LayoutHandlerOptions struct {
 	// instead of default (RFC3339 with millisecond precision).
 	TimeFormat string
 
+	// ANSI colors, empty when disabled.
+	KeyColor      string
+	ValueColor    string
+	LevelColors   map[Level]string
+	MessageColors map[Level]string
+
 	// Format specifies per-attribute formatting options.
 	//
 	// If an attribute's key is present in the map,
@@ -167,7 +175,8 @@ type layoutConfig struct {
 	// slotLeadSep reports whether a non-empty layoutAttrs[i] has a leading attrSep.
 	slotLeadSep                              []bool
 	time, level, source, msg                 keyLayout
-	fastTime, fastLevel, fastSource, fastMsg bool // the key needs neither ReplaceAttr nor Format
+	direct                                   bool // built-in values need neither replacement nor coloring
+	fastTime, fastLevel, fastSource, fastMsg bool // direct and no Format
 }
 
 func newLayoutConfig(opts *LayoutHandlerOptions) *layoutConfig {
@@ -199,10 +208,12 @@ func newLayoutConfig(opts *LayoutHandlerOptions) *layoutConfig {
 	c.level = c.layout(LevelKey)
 	c.source = c.layout(SourceKey)
 	c.msg = c.layout(MessageKey)
-	c.fastTime = opts.ReplaceAttr == nil && !c.time.hasFormat
-	c.fastLevel = opts.ReplaceAttr == nil && !c.level.hasFormat
-	c.fastSource = opts.ReplaceAttr == nil && !c.source.hasFormat
-	c.fastMsg = opts.ReplaceAttr == nil && !c.msg.hasFormat
+	c.direct = opts.ReplaceAttr == nil && opts.ValueColor == "" &&
+		len(opts.LevelColors) == 0 && len(opts.MessageColors) == 0
+	c.fastTime = c.direct && !c.time.hasFormat
+	c.fastLevel = c.direct && !c.level.hasFormat
+	c.fastSource = c.direct && !c.source.hasFormat
+	c.fastMsg = c.direct && !c.msg.hasFormat
 	return c
 }
 
@@ -353,7 +364,7 @@ func (h *LayoutHandler) Handle(_ context.Context, r Record) error {
 			state.appendKey(key)
 			state.appendTime(key, val)
 			state.endLayout(h.cfg.time.slot, orig)
-		case h.opts.ReplaceAttr == nil:
+		case h.cfg.direct:
 			state.appendBuiltInFormat(&h.cfg.time, key, slog.TimeValue(val))
 		default:
 			state.appendAttr(Time(key, val))
@@ -368,10 +379,11 @@ func (h *LayoutHandler) Handle(_ context.Context, r Record) error {
 		state.appendKey(key)
 		state.appendString(val.String(), noFormat)
 		state.endLayout(h.cfg.level.slot, orig)
-	case h.opts.ReplaceAttr == nil:
+	case h.cfg.direct:
 		state.appendBuiltInFormat(&h.cfg.level, key, AnyValue(val))
 	default:
-		state.appendAttr(Any(key, val))
+		color, ok := h.opts.LevelColors[r.Level]
+		state.appendAttrColor(Any(key, val), colorOverride{value: color, set: ok})
 	}
 	// source
 	if h.opts.AddSource {
@@ -386,10 +398,11 @@ func (h *LayoutHandler) Handle(_ context.Context, r Record) error {
 	case h.cfg.fastMsg:
 		state.appendKey(key)
 		state.appendString(msg, noFormat)
-	case h.opts.ReplaceAttr == nil:
+	case h.cfg.direct:
 		state.appendBuiltInFormat(&h.cfg.msg, key, StringValue(msg))
 	default:
-		state.appendAttr(String(key, msg))
+		color, ok := h.opts.MessageColors[r.Level]
+		state.appendAttrColor(String(key, msg), colorOverride{value: color, set: ok})
 	}
 
 	state.groups = stateGroups // Restore groups passed to ReplaceAttrs.
@@ -476,12 +489,12 @@ func (s *handleState) endLayout(i int, orig origBuf) {
 // and slows down Handle without Format.
 func (s *handleState) appendBuiltInFormat(kl *keyLayout, key string, v Value) {
 	orig := s.beginLayout(kl.slot)
-	s.appendFormat(kl.format, key, v)
+	s.appendFormat(kl.format, key, v, "")
 	s.endLayout(kl.slot, orig)
 }
 
 // appendSource appends the built-in source attr.
-// When its key needs neither ReplaceAttr nor Format,
+// When its key needs neither replacement, formatting nor value coloring,
 // it avoids allocating Source and the string value made by appendAttr.
 // It is a separate function to keep the stack frame of Handle small.
 func (s *handleState) appendSource(pc uintptr) {
@@ -674,6 +687,16 @@ func (s *handleState) appendAttrs(as []Attr) {
 // appendAttr appends the Attr's key and value.
 // It handles replacement and elides empty Attrs.
 func (s *handleState) appendAttr(a Attr) {
+	s.appendAttrColor(a, colorOverride{})
+}
+
+// A configured empty string disables the default value color.
+type colorOverride struct {
+	value string
+	set   bool
+}
+
+func (s *handleState) appendAttrColor(a Attr, color colorOverride) {
 	a.Value = a.Value.Resolve()
 	if rep := s.h.opts.ReplaceAttr; rep != nil && a.Value.Kind() != KindGroup {
 		var gs []string
@@ -724,10 +747,10 @@ func (s *handleState) appendAttr(a Attr) {
 	orig := s.beginLayout(kl.slot)
 
 	if kl.hasFormat {
-		s.appendFormat(kl.format, key, a.Value)
+		s.appendFormat(kl.format, key, a.Value, color.value)
 	} else {
 		s.appendKey(key)
-		s.appendValue(key, a.Value, noFormat)
+		s.appendDefaultValue(key, a.Value, color)
 	}
 
 	s.endLayout(kl.slot, orig)
@@ -740,8 +763,22 @@ func (s *handleState) key(key string) string {
 	return key
 }
 
-func (s *handleState) appendFormat(format AttrFormat, key string, v Value) {
+func (s *handleState) appendDefaultValue(key string, v Value, override colorOverride) {
+	color := s.h.opts.ValueColor
+	if override.set {
+		color = override.value
+	}
+	s.buf.WriteString(color)
+	s.appendValue(key, v, noFormat)
+	s.resetColor(color)
+}
+
+func (s *handleState) appendFormat(format AttrFormat, key string, v Value, color string) {
 	s.buf.WriteString(format.Prefix)
+	if format.MaxWidth == 0 {
+		color = "" // No value to color, including redacted and omitted attributes.
+	}
+	s.buf.WriteString(color)
 
 	switch {
 	// Special case: short level for "%3.3s" format of LevelKey.
@@ -761,6 +798,7 @@ func (s *handleState) appendFormat(format AttrFormat, key string, v Value) {
 		}
 	}
 
+	s.resetColor(color)
 	s.buf.WriteString(format.Suffix)
 }
 
@@ -847,8 +885,17 @@ func (s *handleState) appendKey(key string) {
 		s.leadSep = true
 	}
 	s.buf.WriteByte(attrSep)
+	color := s.h.opts.KeyColor
+	s.buf.WriteString(color)
 	s.appendString(key, noFormat)
 	s.buf.WriteByte('=')
+	s.resetColor(color)
+}
+
+func (s *handleState) resetColor(color string) {
+	if color != "" {
+		s.buf.WriteString(colorReset)
+	}
 }
 
 func (s *handleState) appendString(str string, format AttrFormat) {
